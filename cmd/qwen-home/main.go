@@ -32,7 +32,7 @@ func randomToken() (string,error) { b:=make([]byte,32); if _,e:=rand.Read(b); e!
 func tokenHash(s string) string { h:=sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 func jsonOut(w http.ResponseWriter, code int, v any) { w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(code); _=json.NewEncoder(w).Encode(v) }
 func fail(w http.ResponseWriter, code int, msg string) { jsonOut(w,code,map[string]string{"detail":msg}) }
-func decode(r *http.Request,v any) error { return json.NewDecoder(http.MaxBytesReader(nil,r.Body,1<<20)).Decode(v) }
+func decode(r *http.Request,v any) error { return json.NewDecoder(io.LimitReader(r.Body,1<<20)).Decode(v) }
 
 func main() {
 	_ = os.MkdirAll("data",0700)
