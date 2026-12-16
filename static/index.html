@@ -23,6 +23,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--
 <div class="brand"><span>Qwen</span> Home</div>
 <button id="newChat">＋ Новый чат</button>
 <div style="color:var(--muted);font-size:12px;margin:13px 4px 5px">ИСТОРИЯ</div><div class="chatlist" id="chatList"></div>
+<div class="admin hidden" id="githubBox"><div style="font-size:13px;margin-bottom:6px">GitHub · только Owner</div><div id="githubStatus" style="font-size:12px;color:var(--muted);margin:5px 0">Проверка подключения...</div><button id="githubConnect">Подключить GitHub</button><button id="githubRepos" class="hidden">Мои репозитории</button><div id="repoList" style="font-size:12px;max-height:150px;overflow:auto"></div><pre id="repoFiles" style="font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto"></pre></div>
 <div class="admin hidden" id="adminBox"><div style="font-size:13px;margin-bottom:6px">Создать семейный аккаунт</div><input id="newUsername" placeholder="Логин"><input id="newPassword" type="password" placeholder="Пароль (от 12 символов)"><button id="createUser">Создать аккаунт</button><div id="adminMessage" style="font-size:12px;color:var(--muted);margin-top:5px"></div></div>
 <div class="userbox"><div id="who"></div><button id="logout" style="margin-top:10px">Выйти</button></div>
 </aside>
@@ -36,7 +37,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--
 <script>
 const $=id=>document.getElementById(id);let me=null,activeChat=null,chats=[];
 async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||'Ошибка запроса');return data}
-function showApp(){ $('login').style.display='none';$('app').style.display='grid';$('who').textContent=me.username+(me.role==='owner'?' · владелец':'');$('adminBox').classList.toggle('hidden',me.role!=='owner');loadChats()}
+function showApp(){ $('login').style.display='none';$('app').style.display='grid';$('who').textContent=me.username+(me.role==='owner'?' · владелец':'');$('adminBox').classList.toggle('hidden',me.role!=='owner');$('githubBox').classList.toggle('hidden',me.role!=='owner');loadChats();if(me.role==='owner')githubStatus()}
 async function loadChats(){chats=await api('/api/chats');$('chatList').innerHTML='';chats.forEach(c=>{const el=document.createElement('div');el.className='chatitem'+(c.id===activeChat?' active':'');el.textContent=c.title;el.onclick=()=>openChat(c.id);$('chatList').append(el)});if(!activeChat&&chats.length)openChat(chats[0].id)}
 async function openChat(id){activeChat=id;const c=chats.find(x=>x.id===id);$('chatTitle').textContent=c?.title||'Чат';$('messages').innerHTML='';const rows=await api('/api/chats/'+id+'/messages');if(!rows.length)$('messages').innerHTML='<div class="empty">Напиши первое сообщение</div>';rows.forEach(addMessage);loadChatHighlight()}
 function loadChatHighlight(){document.querySelectorAll('.chatitem').forEach((el,i)=>el.classList.toggle('active',chats[i]?.id===activeChat))}
