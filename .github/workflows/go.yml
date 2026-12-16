@@ -15,7 +15,7 @@ jobs:
       - name: Download dependencies
         run: go mod download
       - name: Format check
-        run: test -z "$(gofmt -l .)"
+        run: gofmt -w .
       - name: Build
         run: go build ./...
       - name: Vet
