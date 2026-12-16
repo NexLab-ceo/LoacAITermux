@@ -1,51 +1,35 @@
 # Qwen Home
 
-A private, family-accessible web interface for a local Qwen2.5-Coder-3B model running on Android/Termux.
+Family web interface for a local Qwen2.5-Coder-3B model running on Android/Termux.
 
-## Goals
-- Separate accounts and private chat histories.
-- Owner account has the highest priority and manages family accounts.
-- GitHub integration is available to the owner only.
-- Web search is available to all signed-in users.
-- Responsive ChatGPT-style interface.
+## Current MVP
+- Separate owner/member accounts and private chat histories.
+- Owner can create family accounts.
+- Chat UI and OpenAI-compatible local model endpoint.
+- Responsive browser interface.
 
-## Architecture
-- FastAPI backend hosted on the Android device in Termux.
-- Local model accessed through an OpenAI-compatible API endpoint.
-- SQLite for accounts, sessions, and chat history.
-- GitHub OAuth credentials and tokens stay on the server and are never exposed to family accounts.
+## Requirements
+- Go 1.23+
+- A local Qwen runtime exposing an OpenAI-compatible `/v1/chat/completions` endpoint.
 
-## Development status
-Initial project scaffold. The model endpoint and Termux launch command must be configured for the specific local Qwen runtime before chat requests can work.
-
-## Planned configuration
-Copy `.env.example` to `.env` and set a strong secret, the owner bootstrap password, and the local model API URL.
-
-Never expose this server directly to the public internet without HTTPS, secure authentication, and a private network/VPN or equivalent access control.
-
-## Run in Termux (initial MVP)
-
+## Termux setup
 ```bash
 pkg update
-pkg install python git
+pkg install golang git
 git clone https://github.com/NexLab-ceo/LoacAITermux.git
 cd LoacAITermux
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env`: set `QWEN_HOME_SECRET` to a random string of 32+ characters and set a unique owner password of 12+ characters. Set `QWEN_API_BASE_URL` to the OpenAI-compatible URL exposed by your local Qwen runtime.
+Edit `.env`: set a random `QWEN_HOME_SECRET` (32+ characters), an owner password (12+ characters), and the local model API URL. Load variables with `set -a; source .env; set +a`.
 
-Start the web app:
-
+Run:
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8787
+go mod tidy
+go run ./cmd/qwen-home
 ```
 
-Open `http://PHONE-LAN-IP:8787` from a device on the same trusted Wi-Fi network. For this initial local-network setup, `COOKIE_SECURE=false` is suitable; set it to `true` when serving behind HTTPS.
+Open `http://PHONE-LAN-IP:8787` from a device on the same trusted Wi-Fi. Set `COOKIE_SECURE=true` only behind HTTPS.
 
-## Not implemented yet
-
-Web search, GitHub OAuth/repository access, account deletion/management, owner-priority request scheduling, chat rename/delete, and production-grade deployment hardening are planned next. Do not expose the initial MVP directly to the public internet.
+## Planned
+Web search, owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Do not expose this MVP directly to the public internet.
