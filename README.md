@@ -34,3 +34,12 @@ Open `http://PHONE-LAN-IP:8787` from a device on the same trusted Wi-Fi. Set `CO
 
 ## Planned
 Owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Web search endpoint is available at GET /api/search?q=... when BRAVE_SEARCH_API_KEY is configured. In chat, send `/search your query` and Qwen will receive the search results as context. Do not expose this MVP directly to the public internet.
+
+
+## GitHub OAuth (Owner only)
+
+Create a GitHub OAuth App and set its callback URL to `https://YOUR_HOST/api/github/callback`. Configure `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_CALLBACK_URL` in the server environment. The Owner connects GitHub from the sidebar. The access token is encrypted at rest using `QWEN_HOME_SECRET`. Only the Owner can start OAuth, view connection status, list repositories, and browse repository contents.
+
+## Owner priority
+
+Model inference requests are serialized. When requests are waiting, Owner requests are selected before family-member requests.
