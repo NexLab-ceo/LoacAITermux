@@ -50,14 +50,11 @@ func main() {
 	if err=s.init(); err!=nil {log.Fatal(err)}
 	mux:=http.NewServeMux()
 	mux.HandleFunc("GET /api/health",s.health)
-	mux.HandleFunc("POST /api/login",s.login)
-	mux.Handle("POST /api/logout",s.auth(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /api/me",s.auth(http.HandlerFunc(s.me)))
 	mux.Handle("GET /api/chats",s.auth(http.HandlerFunc(s.chats)))
 	mux.Handle("POST /api/chats",s.auth(http.HandlerFunc(s.newChat)))
 	mux.Handle("GET /api/chats/{id}/messages",s.auth(http.HandlerFunc(s.messages)))
 	mux.Handle("POST /api/chats/{id}/messages",s.auth(http.HandlerFunc(s.sendMessage)))
-	mux.Handle("POST /api/admin/users",s.auth(http.HandlerFunc(s.createUser)))
 	mux.Handle("GET /api/search",s.auth(http.HandlerFunc(s.search)))
 	mux.Handle("GET /api/github/connect",s.auth(http.HandlerFunc(s.githubConnect)))
 	mux.Handle("GET /api/github/callback",s.auth(http.HandlerFunc(s.githubCallback)))
@@ -79,17 +76,18 @@ func (s *Server) init() error {
 	if e!=nil{return e}
 	var n int; if e=s.db.QueryRow("SELECT COUNT(*) FROM users WHERE role='owner'").Scan(&n);e!=nil{return e}
 	if n==0 {
-		secret:=env("QWEN_HOME_SECRET",""); password:=env("QWEN_HOME_OWNER_PASSWORD","")
-		if len(secret)<32 || len(password)<12 {return errors.New("set QWEN_HOME_SECRET (32+ chars) and QWEN_HOME_OWNER_PASSWORD (12+ chars) before first start")}
-		hash,e:=bcrypt.GenerateFromPassword([]byte(password),bcrypt.DefaultCost);if e!=nil{return e}
-		_,e=s.db.Exec("INSERT INTO users(username,password_hash,role) VALUES(?,?, 'owner')",env("QWEN_HOME_OWNER_USERNAME","owner"),string(hash));return e
+		// Single-user local mode: create the sole owner automatically; no login password is required.
+		temporarySecret,e:=randomToken();if e!=nil{return e}
+		hash,e:=bcrypt.GenerateFromPassword([]byte(temporarySecret),bcrypt.DefaultCost);if e!=nil{return e}
+		_,e=s.db.Exec("INSERT INTO users(username,password_hash,role) VALUES(?,?,'owner')",env("QWEN_HOME_OWNER_USERNAME","owner"),string(hash));return e
 	}
 	return nil
 }
 func (s *Server) auth(next http.Handler) http.Handler { return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-	c,e:=r.Cookie("qwen_home_session");if e!=nil{fail(w,401,"Требуется вход");return}
-	var u User;e=s.db.QueryRow("SELECT users.id,users.username,users.role FROM users JOIN sessions ON users.id=sessions.user_id WHERE sessions.token_hash=?",tokenHash(c.Value)).Scan(&u.ID,&u.Username,&u.Role)
-	if e!=nil{fail(w,401,"Сессия истекла");return}; next.ServeHTTP(w,r.WithContext(withUser(r,u)))
+	var u User
+	e:=s.db.QueryRow("SELECT id,username,role FROM users WHERE role='owner' ORDER BY id LIMIT 1").Scan(&u.ID,&u.Username,&u.Role)
+	if e!=nil { fail(w,500,"Не удалось загрузить локального пользователя"); return }
+	next.ServeHTTP(w,withUser(r,u))
 })}
 func withUser(r *http.Request,u User) *http.Request { return r.WithContext(contextWith(r,u)) }
 func contextWith(r *http.Request,u User) context.Context { return context.WithValue(r.Context(),userKey,u) }
