@@ -7,6 +7,7 @@ Family web interface for a local Qwen2.5-Coder-3B model running on Android/Termu
 - Owner can create family accounts.
 - Chat UI and OpenAI-compatible local model endpoint.
 - Responsive browser interface.
+- Authenticated web-search API via Brave Search (optional BRAVE_SEARCH_API_KEY).
 
 ## Requirements
 - Go 1.23+
@@ -32,4 +33,4 @@ go run ./cmd/qwen-home
 Open `http://PHONE-LAN-IP:8787` from a device on the same trusted Wi-Fi. Set `COOKIE_SECURE=true` only behind HTTPS.
 
 ## Planned
-Web search, owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Do not expose this MVP directly to the public internet.
+Owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Web search endpoint is available at GET /api/search?q=... when BRAVE_SEARCH_API_KEY is configured. Do not expose this MVP directly to the public internet.
