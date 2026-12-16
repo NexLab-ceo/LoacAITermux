@@ -33,4 +33,4 @@ go run ./cmd/qwen-home
 Open `http://PHONE-LAN-IP:8787` from a device on the same trusted Wi-Fi. Set `COOKIE_SECURE=true` only behind HTTPS.
 
 ## Planned
-Owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Web search endpoint is available at GET /api/search?q=... when BRAVE_SEARCH_API_KEY is configured. Do not expose this MVP directly to the public internet.
+Owner-only GitHub OAuth, repository browsing, owner-priority scheduling, chat rename/delete, and hardened deployment are not implemented yet. Web search endpoint is available at GET /api/search?q=... when BRAVE_SEARCH_API_KEY is configured. In chat, send `/search your query` and Qwen will receive the search results as context. Do not expose this MVP directly to the public internet.
