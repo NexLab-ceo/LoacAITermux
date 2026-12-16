@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"context"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
