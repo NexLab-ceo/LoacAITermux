@@ -143,7 +143,7 @@ def login(body: LoginBody, response: Response):
             "INSERT INTO sessions(token_hash,user_id) VALUES(?,?)",
             (hashlib.sha256(token.encode()).hexdigest(), user["id"]),
         )
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", secure=True, max_age=60*60*24*14)
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", secure=os.getenv("COOKIE_SECURE", "false").lower() == "true", max_age=60*60*24*14)
     return {"username": user["username"], "role": user["role"]}
 
 
