@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen Home</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--side:#0d1421;--panel:#111b2b;--line:#243248;--text:#e9eef8;--muted:#91a0b7;--accent:#8ab4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Inter,system-ui,Arial,sans-serif;height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#172338;color:var(--text);border-radius:10px;padding:10px 13px}button:hover{border-color:var(--accent)}input,textarea{background:#0b1320;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;outline:none}input:focus,textarea:focus{border-color:var(--accent)}
+#login{max-width:380px;margin:12vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:18px}#login h1{margin-top:0}#login input{width:100%;margin:7px 0}#login button{width:100%;margin-top:10px;background:#20385b}
+#app{display:none;height:100vh;grid-template-columns:280px 1fr}.sidebar{background:var(--side);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;min-height:0}.brand{font-size:19px;font-weight:700;margin:5px 0 20px}.brand span{color:var(--accent)}.sidebar button{width:100%;text-align:left;margin-bottom:8px}.chatlist{overflow:auto;flex:1}.chatitem{padding:10px;border-radius:9px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chatitem.active,.chatitem:hover{background:#172338;color:var(--text)}.userbox{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:13px}.main{display:flex;flex-direction:column;min-width:0}.top{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px}.top small{color:var(--muted)}#messages{flex:1;overflow:auto;padding:28px max(22px,calc((100% - 850px)/2));}.empty{text-align:center;color:var(--muted);margin-top:18vh}.msg{max-width:850px;margin:0 auto 20px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}.msg.user{background:#142238;border:1px solid var(--line);border-radius:15px;padding:14px 17px}.msg.assistant{padding:8px 4px}.composer{padding:16px 22px 24px;max-width:900px;width:100%;margin:0 auto;display:flex;gap:10px}.composer textarea{flex:1;resize:none;min-height:52px;max-height:180px}.hint{text-align:center;color:var(--muted);font-size:12px;padding:0 15px 12px}.hidden{display:none!important}.admin{padding:10px 0;border-top:1px solid var(--line);margin-top:8px}.admin input{width:100%;margin:5px 0}
+@media(max-width:700px){#app{grid-template-columns:1fr}.sidebar{height:auto;max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}.chatlist{max-height:90px}.brand{margin:0 0 10px}.main{min-height:0}.top{height:50px;padding:0 14px}#messages{padding:18px 14px}.composer{padding:10px 12px 16px}.userbox{display:none}}
+</style>
+</head>
+<body>
+<section id="login">
+<h1><span style="color:var(--accent)">Qwen</span> Home</h1><p style="color:var(--muted)">Локальный AI для дома</p>
+<form id="loginForm"><input id="username" placeholder="Логин" autocomplete="username" required><input id="password" type="password" placeholder="Пароль" autocomplete="current-password" required><button>Войти</button></form>
+<p id="loginError" style="color:#ff9292"></p>
+</section>
+<div id="app">
+<aside class="sidebar">
+<div class="brand"><span>Qwen</span> Home</div>
+<button id="newChat">＋ Новый чат</button>
+<div style="color:var(--muted);font-size:12px;margin:13px 4px 5px">ИСТОРИЯ</div><div class="chatlist" id="chatList"></div>
+<div class="admin hidden" id="adminBox"><div style="font-size:13px;margin-bottom:6px">Создать семейный аккаунт</div><input id="newUsername" placeholder="Логин"><input id="newPassword" type="password" placeholder="Пароль (от 12 символов)"><button id="createUser">Создать аккаунт</button><div id="adminMessage" style="font-size:12px;color:var(--muted);margin-top:5px"></div></div>
+<div class="userbox"><div id="who"></div><button id="logout" style="margin-top:10px">Выйти</button></div>
+</aside>
+<main class="main">
+<header class="top"><strong id="chatTitle">Новый чат</strong><small>Qwen2.5-Coder-3B · локально</small></header>
+<div id="messages"><div class="empty">Чем займёмся сегодня?</div></div>
+<form class="composer" id="sendForm"><textarea id="prompt" placeholder="Напиши сообщение..." required></textarea><button id="sendButton">Отправить</button></form>
+<div class="hint">Ответы генерируются локальной моделью. Проверяй важный код перед использованием.</div>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);let me=null,activeChat=null,chats=[];
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||'Ошибка запроса');return data}
+function showApp(){ $('login').style.display='none';$('app').style.display='grid';$('who').textContent=me.username+(me.role==='owner'?' · владелец':'');$('adminBox').classList.toggle('hidden',me.role!=='owner');loadChats()}
+async function loadChats(){chats=await api('/api/chats');$('chatList').innerHTML='';chats.forEach(c=>{const el=document.createElement('div');el.className='chatitem'+(c.id===activeChat?' active':'');el.textContent=c.title;el.onclick=()=>openChat(c.id);$('chatList').append(el)});if(!activeChat&&chats.length)openChat(chats[0].id)}
+async function openChat(id){activeChat=id;const c=chats.find(x=>x.id===id);$('chatTitle').textContent=c?.title||'Чат';$('messages').innerHTML='';const rows=await api('/api/chats/'+id+'/messages');if(!rows.length)$('messages').innerHTML='<div class="empty">Напиши первое сообщение</div>';rows.forEach(addMessage);loadChatHighlight()}
+function loadChatHighlight(){document.querySelectorAll('.chatitem').forEach((el,i)=>el.classList.toggle('active',chats[i]?.id===activeChat))}
+function addMessage(m){const el=document.createElement('div');el.className='msg '+m.role;el.textContent=m.content;$('messages').append(el);$('messages').scrollTop=$('messages').scrollHeight}
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';try{await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});me=await api('/api/me');showApp()}catch(err){$('loginError').textContent=err.message}};
+$('newChat').onclick=async()=>{try{const c=await api('/api/chats',{method:'POST'});activeChat=c.id;await loadChats();await openChat(c.id)}catch(e){alert(e.message)}};
+$('sendForm').onsubmit=async e=>{e.preventDefault();if(!activeChat){const c=await api('/api/chats',{method:'POST'});activeChat=c.id;await loadChats()}const message=$('prompt').value.trim();if(!message)return;$('prompt').value='';if($('messages').querySelector('.empty'))$('messages').innerHTML='';addMessage({role:'user',content:message});$('sendButton').disabled=true;$('sendButton').textContent='...';try{const result=await api('/api/chats/'+activeChat+'/messages',{method:'POST',body:JSON.stringify({message})});addMessage(result);await loadChats()}catch(err){addMessage({role:'assistant',content:'Ошибка: '+err.message})}finally{$('sendButton').disabled=false;$('sendButton').textContent='Отправить'}};
+$('logout').onclick=async()=>{try{await api('/api/logout',{method:'POST'})}catch{}location.reload()};
+$('createUser').onclick=async()=>{try{const r=await api('/api/admin/users',{method:'POST',body:JSON.stringify({username:$('newUsername').value,password:$('newPassword').value})});$('adminMessage').textContent='Создан аккаунт: '+r.username;$('newUsername').value='';$('newPassword').value=''}catch(e){$('adminMessage').textContent=e.message}};
+(async()=>{try{me=await api('/api/me');showApp()}catch{}})();
+</script>
+</body></html>
