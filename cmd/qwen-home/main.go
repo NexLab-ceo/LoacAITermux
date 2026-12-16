@@ -19,13 +19,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 	"golang.org/x/crypto/bcrypt"
 )
 
-type Server struct { db *sql.DB; modelURL, modelKey, modelName string }
+type Server struct { db *sql.DB; modelURL, modelKey, modelName string; gate *PriorityGate }
+type PriorityGate struct { mu sync.Mutex; cond *sync.Cond; busy bool; owners, members int }
+func NewPriorityGate()*PriorityGate { g:=&PriorityGate{}; g.cond=sync.NewCond(&g.mu); return g }
+func (g *PriorityGate) Acquire(role string) { g.mu.Lock(); if role=="owner" {g.owners++} else {g.members++}; for g.busy || (role!="owner" && g.owners>0) {g.cond.Wait()}; if role=="owner" {g.owners--} else {g.members--}; g.busy=true; g.mu.Unlock() }
+func (g *PriorityGate) Release() {g.mu.Lock();g.busy=false;g.cond.Broadcast();g.mu.Unlock()}
 type User struct { ID int64; Username, Role string }
 type ctxKey string
 const userKey ctxKey = "user"
@@ -41,7 +46,7 @@ func main() {
 	_ = os.MkdirAll("data",0700)
 	db,err:=sql.Open("sqlite",filepath.Join("data","qwen_home.sqlite3")); if err!=nil {log.Fatal(err)}
 	db.SetMaxOpenConns(1)
-	s:=&Server{db:db,modelURL:strings.TrimRight(env("QWEN_API_BASE_URL","http://127.0.0.1:8080/v1"),"/"),modelKey:env("QWEN_API_KEY","local"),modelName:env("QWEN_MODEL","Qwen2.5-Coder-3B")}
+	s:=&Server{db:db,gate:NewPriorityGate(),modelURL:strings.TrimRight(env("QWEN_API_BASE_URL","http://127.0.0.1:8080/v1"),"/"),modelKey:env("QWEN_API_KEY","local"),modelName:env("QWEN_MODEL","Qwen2.5-Coder-3B")}
 	if err=s.init(); err!=nil {log.Fatal(err)}
 	mux:=http.NewServeMux()
 	mux.HandleFunc("GET /api/health",s.health)
@@ -116,6 +121,8 @@ func (s *Server) sendMessage(w http.ResponseWriter,r *http.Request){id,ok:=s.own
 	}
 	messages:=[]msg{{Role:"system",Content:systemPrompt}};for i:=len(hist)-1;i>=0;i--{messages=append(messages,hist[i])}
 	payload:=map[string]any{"model":s.modelName,"messages":messages};raw,_:=json.Marshal(payload)
+	// Owner requests are scheduled ahead of waiting family requests.
+	s.gate.Acquire(current(r).Role); defer s.gate.Release()
 	req,_:=http.NewRequest("POST",s.modelURL+"/chat/completions",strings.NewReader(string(raw)));req.Header.Set("Content-Type","application/json");req.Header.Set("Authorization","Bearer "+s.modelKey)
 	client:=http.Client{Timeout:180*time.Second};resp,e:=client.Do(req);if e!=nil{fail(w,502,"Не удалось подключиться к локальной Qwen");return};defer resp.Body.Close();var result struct{Choices []struct{Message msg `json:"message"`} `json:"choices"`};if resp.StatusCode<200||resp.StatusCode>=300||json.NewDecoder(resp.Body).Decode(&result)!=nil||len(result.Choices)==0{fail(w,502,"Локальная модель вернула ошибку");return}
 	answer:=result.Choices[0].Message.Content;_,e=s.db.Exec("INSERT INTO messages(chat_id,role,content) VALUES(?,'assistant',?)",id,answer);if e!=nil{fail(w,500,"Ошибка сохранения ответа");return};_,_=s.db.Exec("UPDATE chats SET updated_at=CURRENT_TIMESTAMP WHERE id=?",id);jsonOut(w,200,map[string]string{"role":"assistant","content":answer})
